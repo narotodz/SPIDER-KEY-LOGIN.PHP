@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SPIDER KEY - نظام تسجيل متكامل</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/emailjs-com@3.2.0/dist/email.min.js"></script>
+
+<style>
+body { font-family: "Tajawal", sans-serif; background:#111827; color:white; }
+.tab-btn-active{ background:#1f2937 !important; color:white !important; }
+h1#brand { text-align:center; font-size:2rem; font-weight:900; margin-bottom:20px; color:#7c3aed; text-shadow: 2px 2px 8px rgba(0,0,0,0.5);}
+input, button { transition:0.3s; }
+input:focus { outline:none; box-shadow:0 0 5px #7c3aed; }
+</style>
+</head>
+<body class="flex items-center justify-center min-h-screen px-4">
+
+<div class="w-full max-w-md p-6 bg-gray-800 rounded-2xl shadow-xl border border-gray-700">
+
+    <!-- اسم النظام -->
+    <h1 id="brand">SPIDER KEY</h1>
+
+    <!-- Tabs -->
+    <div class="flex mb-6">
+        <button id="tabLogin" class="w-1/3 p-3 text-gray-300 bg-gray-700 rounded-l tab-btn-active">تسجيل الدخول</button>
+        <button id="tabRegister" class="w-1/3 p-3 text-gray-300 bg-gray-700">إنشاء حساب</button>
+        <button id="tabForgot" class="w-1/3 p-3 text-gray-300 bg-gray-700 rounded-r">نسيت كلمة المرور</button>
+    </div>
+
+    <!-- LOGIN -->
+    <div id="loginBox" class="block">
+        <input id="loginEmail" type="email" placeholder="البريد الإلكتروني"
+               class="w-full p-2 mb-3 rounded bg-gray-700 text-white">
+        <input id="loginPassword" type="password" placeholder="كلمة المرور"
+               class="w-full p-2 mb-3 rounded bg-gray-700 text-white">
+        <button onclick="loginUser()"
+                class="w-full bg-blue-600 p-2 rounded text-white hover:bg-blue-700">دخول</button>
+    </div>
+
+    <!-- REGISTER -->
+    <div id="registerBox" class="hidden">
+        <input id="regName" type="text" placeholder="الاسم الكامل" class="w-full p-2 mb-3 rounded bg-gray-700 text-white">
+        <input id="regEmail" type="email" placeholder="البريد الإلكتروني" class="w-full p-2 mb-3 rounded bg-gray-700 text-white">
+        <input id="regPassword" type="password" placeholder="كلمة المرور" class="w-full p-2 mb-3 rounded bg-gray-700 text-white">
+        <input id="regConfirm" type="password" placeholder="تأكيد كلمة المرور" class="w-full p-2 mb-3 rounded bg-gray-700 text-white">
+        <button onclick="registerUser()"
+                class="w-full bg-green-600 p-2 rounded text-white hover:bg-green-700">إنشاء حساب + إرسال OTP</button>
+    </div>
+
+    <!-- FORGOT PASSWORD -->
+    <div id="forgotBox" class="hidden">
+        <input id="forgotEmail" type="email" placeholder="أدخل بريدك لإعادة كلمة المرور"
+               class="w-full p-2 mb-3 rounded bg-gray-700 text-white">
+        <input id="otpReset" type="number" placeholder="رمز OTP" class="w-full p-2 mb-3 rounded bg-gray-700 text-white hidden">
+        <input id="newPassword" type="password" placeholder="كلمة المرور الجديدة" class="w-full p-2 mb-3 rounded bg-gray-700 text-white hidden">
+        <button id="forgotBtn" onclick="forgotPasswordStep()" 
+                class="w-full bg-yellow-600 p-2 rounded text-white hover:bg-yellow-700">إرسال OTP</button>
+    </div>
+
+    <p id="errorMsg" class="text-red-400 mt-4 text-center"></p>
+    <p id="successMsg" class="text-green-400 mt-4 text-center"></p>
+
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js";
+import { getFirestore, doc, setDoc, getDoc, updateDoc } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
+
+// Firebase Config
+const firebaseConfig = {
+  apiKey: "AIzaSyBIwo_5BOqc1P9CO1l3054Gc3S9h1vqHmY",
+  authDomain: "codesspider-4ba2b.firebaseapp.com",
+  projectId: "codesspider-4ba2b",
+  storageBucket: "codesspider-4ba2b.firebasestorage.app",
+  messagingSenderId: "20155738358",
+  appId: "1:20155738358:web:115ab5d0de395a21e824d7"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+// EmailJS
+emailjs.init("U1p-cPYtjnpa0sSnL");
+
+// Tabs
+document.getElementById("tabLogin").onclick = () => { switchTab("login"); };
+document.getElementById("tabRegister").onclick = () => { switchTab("register"); };
+document.getElementById("tabForgot").onclick = () => { switchTab("forgot"); };
+
+function switchTab(tab){
+    loginBox.classList.add("hidden"); registerBox.classList.add("hidden"); forgotBox.classList.add("hidden");
+    tab === "login" ? loginBox.classList.remove("hidden") :
+    tab === "register" ? registerBox.classList.remove("hidden") : forgotBox.classList.remove("hidden");
+
+    tabLogin.classList.remove("tab-btn-active"); tabRegister.classList.remove("tab-btn-active"); tabForgot.classList.remove("tab-btn-active");
+    tab === "login" ? tabLogin.classList.add("tab-btn-active") :
+    tab === "register" ? tabRegister.classList.add("tab-btn-active") : tabForgot.classList.add("tab-btn-active");
+
+    otpReset.classList.add("hidden"); newPassword.classList.add("hidden"); forgotBtn.textContent="إرسال OTP";
+    errorMsg.textContent=""; successMsg.textContent="";
+}
+
+// ------------------ REGISTER ------------------
+window.registerUser = async function () {
+    const name = regName.value.trim();
+    const email = regEmail.value.trim();
+    const pass = regPassword.value.trim();
+    const confirm = regConfirm.value.trim();
+    errorMsg.textContent=""; successMsg.textContent="";
+
+    if(!name || !email || !pass || !confirm) return errorMsg.textContent="املأ جميع الحقول";
+    if(pass!==confirm) return errorMsg.textContent="كلمة المرور غير متطابقة";
+
+    try{
+        const ref = doc(db,"users",email);
+        const snap = await getDoc(ref);
+        if(snap.exists()) return errorMsg.textContent="المستخدم موجود مسبقاً";
+
+        await setDoc(ref,{
+            name,email,pass,role:"user",status:"Pending",createdAt:new Date(),lastLogin:null,loginCount:0
+        });
+
+        const otp=Math.floor(100000+Math.random()*900000);
+        const expire=Date.now()+10*60*1000;
+        await updateDoc(ref,{otp,otpExpire:expire});
+
+        await emailjs.send("service_37bohiv","template_2o57duo",{passcode:otp,email,time:new Date(expire).toLocaleString()});
+
+        localStorage.setItem("otpEmail",email);
+        successMsg.textContent="تم إرسال OTP لبريدك";
+        setTimeout(()=>window.location.href="index2.html",1200);
+
+    }catch(e){console.error(e); errorMsg.textContent="خطأ أثناء إنشاء الحساب";}
+};
+
+// ------------------ LOGIN ------------------
+window.loginUser = async function(){
+    const email=loginEmail.value.trim(); const pass=loginPassword.value.trim();
+    errorMsg.textContent=""; successMsg.textContent="";
+    if(!email || !pass) return errorMsg.textContent="املأ جميع الحقول";
+
+    try{
+        const ref=doc(db,"users",email); const snap=await getDoc(ref);
+        if(!snap.exists()) return errorMsg.textContent="المستخدم غير موجود";
+        const user=snap.data();
+        if(user.pass!==pass) return errorMsg.textContent="كلمة المرور خاطئة";
+        if(user.status!=="Active") return errorMsg.textContent="يجب تفعيل الحساب";
+
+        await updateDoc(ref,{lastLogin:new Date(),loginCount:user.loginCount+1});
+        successMsg.textContent="تم تسجيل الدخول";
+
+        localStorage.setItem("otpEmail",email);
+        setTimeout(()=>{ user.role==="admin"? window.location.href="admin-dashboard.html" : window.location.href="index3.html"; },1200);
+
+    }catch(e){console.error(e); errorMsg.textContent="خطأ أثناء تسجيل الدخول";}
+};
+
+// ------------------ FORGOT PASSWORD ------------------
+let step=0;
+window.forgotPasswordStep = async function(){
+    const email=forgotEmail.value.trim();
+    errorMsg.textContent=""; successMsg.textContent="";
+
+    if(step===0){
+        if(!email) return errorMsg.textContent="أدخل البريد الإلكتروني";
+
+        try{
+            const ref=doc(db,"users",email); const snap=await getDoc(ref);
+            if(!snap.exists()) return errorMsg.textContent="المستخدم غير موجود";
+
+            const otp=Math.floor(100000+Math.random()*900000);
+            const expire=Date.now()+10*60*1000;
+            await updateDoc(ref,{otp,otpExpire:expire});
+
+            await emailjs.send("service_37bohiv","template_2o57duo",{passcode:otp,email,time:new Date(expire).toLocaleString()});
+
+            otpReset.classList.remove("hidden"); newPassword.classList.remove("hidden");
+            forgotBtn.textContent="إعادة ضبط كلمة المرور";
+            step=1;
+            successMsg.textContent="تم إرسال code  إلى بريدك";
+
+        }catch(e){console.error(e); errorMsg.textContent="خطأ أثناء إرسال OTP";}
+    }else if(step===1){
+        const otp=otpReset.value.trim(); const newPass=newPassword.value.trim();
+        if(!otp || !newPass) return errorMsg.textContent="املأ جميع الحقول";
+
+        try{
+            const ref=doc(db,"users",email); const snap=await getDoc(ref);
+            if(!snap.exists()) return errorMsg.textContent="المستخدم غير موجود";
+            const user=snap.data();
+
+            if(String(user.otp)!==String(otp)) return errorMsg.textContent="code غير صحيح";
+            if(user.otpExpire<Date.now()) return errorMsg.textContent="انتهت صلاحية OTP";
+
+            await updateDoc(ref,{pass:newPass,otp:null,otpExpire:null});
+            successMsg.textContent="تم إعادة ضبط كلمة المرور بنجاح";
+            otpReset.classList.add("hidden"); newPassword.classList.add("hidden");
+            forgotBtn.textContent="إرسال OTP"; step=0;
+
+        }catch(e){console.error(e); errorMsg.textContent="خطأ أثناء إعادة ضبط كلمة المرور";}
+    }
+};
+</script>
+</body>
+</html>

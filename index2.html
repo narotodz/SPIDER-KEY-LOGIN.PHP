@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>تفعيل الحساب - OTP</title>
+<script src="https://cdn.tailwindcss.com"></script>
+
+<style>
+body {
+    font-family: "Tajawal", sans-serif;
+}
+</style>
+</head>
+
+<body class="bg-gray-900 flex items-center justify-center min-h-screen px-4">
+
+<div class="bg-gray-800 p-6 rounded-2xl shadow-xl w-full max-w-md border border-gray-700">
+
+    <h2 class="text-center text-white text-2xl mb-4">تفعيل الحساب</h2>
+    <p class="text-gray-300 text-center mb-4">أدخل رمز التحقق المرسل إلى بريدك الإلكتروني</p>
+
+    <input id="otpInput" 
+           type="number" 
+           placeholder="OTP"
+           class="w-full p-3 mb-4 bg-gray-700 rounded text-white text-center text-xl tracking-widest">
+
+    <button onclick="verifyOtp()"
+            class="w-full bg-blue-600 p-2 rounded text-white hover:bg-blue-700 text-lg">
+        تفعيل الحساب
+    </button>
+
+    <p id="errorMsg" class="text-red-400 mt-4 text-center"></p>
+    <p id="successMsg" class="text-green-400 mt-4 text-center"></p>
+
+</div>
+
+
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js";
+import { getFirestore, doc, getDoc, updateDoc } from 
+"https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
+
+// Firebase Config
+const firebaseConfig = {
+  apiKey: "AIzaSyBIwo_5BOqc1P9CO1l3054Gc3S9h1vqHmY",
+  authDomain: "codesspider-4ba2b.firebaseapp.com",
+  projectId: "codesspider-4ba2b",
+  storageBucket: "codesspider-4ba2b.firebasestorage.app",
+  messagingSenderId: "20155738358",
+  appId: "1:20155738358:web:115ab5d0de395a21e824d7"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+
+// VERIFY OTP
+window.verifyOtp = async function () {
+    const otpEntered = otpInput.value.trim();
+    const errorMsg = document.getElementById("errorMsg");
+    const successMsg = document.getElementById("successMsg");
+
+    errorMsg.textContent = "";
+    successMsg.textContent = "";
+
+    const email = localStorage.getItem("otpEmail");
+    if (!email) 
+        return errorMsg.textContent = "خطأ: لا يوجد بريد محفوظ";
+
+    if (!otpEntered)
+        return errorMsg.textContent = "أدخل رمز OTP";
+
+    try {
+        const ref = doc(db, "users", email);
+        const snap = await getDoc(ref);
+
+        if (!snap.exists())
+            return errorMsg.textContent = "المستخدم غير موجود";
+
+        const user = snap.data();
+
+        if (!user.otp)
+            return errorMsg.textContent = "لا يوجد رمز مخصص لهذا الحساب";
+
+        // Check OTP Match
+        if (String(user.otp) !== String(otpEntered))
+            return errorMsg.textContent = "رمز OTP غير صحيح";
+
+        // Check Expiration
+        const now = Date.now();
+        if (user.otpExpire < now)
+            return errorMsg.textContent = "انتهت صلاحية رمز OTP";
+
+        // Activate Account
+        await updateDoc(ref, {
+            status: "Active",
+            otp: null,
+            otpExpire: null
+        });
+
+        successMsg.textContent = "تم تفعيل الحساب بنجاح";
+
+        setTimeout(() => {
+            window.location.href = "index3.html";
+        }, 1200);
+
+    } catch (err) {
+        console.error(err);
+        errorMsg.textContent = "حدث خطأ أثناء التحقق";
+    }
+};
+</script>
+
+</body>
+</html>

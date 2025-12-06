@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>الأكواد الاحترافية</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script type="text/javascript" src="https://cdn.jsdelivr.net/npm/emailjs-com@3.2.0/dist/email.min.js"></script>
+
+<style>
+body { font-family:'Segoe UI', sans-serif; background:#1f2937; color:white; margin:0; padding:20px; }
+
+#welcomeBar {
+  background: linear-gradient(90deg, #7c3aed, #3b82f6);
+  padding: 15px 20px;
+  border-radius: 12px;
+  margin-bottom: 30px;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+  animation: fadeIn 1s ease-out;
+  text-align: center;
+}
+#welcomeText {
+  font-size: 1.8rem;
+  font-weight: 700;
+  color: #fff;
+  text-shadow: 2px 2px 8px rgba(0,0,0,0.5);
+}
+
+#codes_list { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:20px; }
+
+.code-box {
+  background:#111827; padding:20px; border-radius:12px; box-shadow:0 4px 15px rgba(0,0,0,0.4);
+  transition:0.3s; position:relative;
+}
+.code-box:hover { transform:translateY(-5px); box-shadow:0 10px 25px rgba(0,0,0,0.6); }
+.code-box h4 { color:#60a5fa; margin-bottom:10px; font-size:1.2rem; }
+.code-box pre { background:#1f2937; padding:10px; border-radius:8px; overflow-x:auto; white-space:pre-wrap; word-wrap:break-word; margin-bottom:10px; }
+
+button { padding:8px 12px; margin:5px 5px 0 0; border:none; border-radius:8px; cursor:pointer; font-weight:bold; transition:0.2s; }
+.copy-btn { background:#10b981; color:white; } .copy-btn:hover { background:#059669; }
+.buy-btn { background:#f59e0b; color:black; } .buy-btn:hover { background:#b45309; }
+.contact-btn { background:#3b82f6; color:white; } .contact-btn:hover { background:#1d4ed8; }
+.edit-btn { background:#8b5cf6; color:white; position:absolute; top:15px; left:15px; padding:6px 8px; font-size:0.9rem; display:flex; align-items:center; gap:3px; } 
+.edit-btn:hover { background:#7c3aed; }
+
+/* Modal */
+.modal { position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); display:none; justify-content:center; align-items:center; z-index:50; }
+.modal-content { background:#111827; padding:25px; width:90%; max-width:400px; border-radius:12px; text-align:center; color:white; }
+.modal-content input { width:100%; padding:10px; margin:8px 0; border:1px solid #374151; border-radius:6px; background:#1f2937; color:white; }
+.save-btn { background:#10b981; color:white; width:100%; margin-top:10px; padding:10px; border-radius:8px; }
+.close-btn { background:#ef4444; color:white; width:100%; margin-top:8px; padding:10px; border-radius:8px; }
+#modalMsg { margin-top:10px; text-align:center; }
+
+/* Copy Alert */
+.copy-alert { position:fixed; bottom:20px; right:20px; background:#10b981; color:white; padding:12px 18px; border-radius:10px; box-shadow:0 4px 15px rgba(0,0,0,0.2); opacity:0; pointer-events:none; transition:opacity 0.3s ease; }
+
+@keyframes fadeIn {
+  from {opacity:0; transform: translateY(-10px);}
+  to {opacity:1; transform: translateY(0);}
+}
+</style>
+</head>
+
+<body>
+
+<!-- شريط الترحيب -->
+<div id="welcomeBar">
+  <h2 id="welcomeText">مرحباً، زائر!</h2>
+</div>
+
+<h2>الأكواد المتاحة</h2>
+<div id="codes_list"></div>
+
+<div id="copyAlert" class="copy-alert">تم نسخ الكود!</div>
+
+<!-- Modal تغيير البريد وكلمة المرور -->
+<div id="editModal" class="modal">
+  <div class="modal-content">
+    <h3 class="text-xl mb-4 text-blue-400">تغيير البريد أو كلمة المرور</h3>
+    <input type="email" id="oldEmail" placeholder="البريد الحالي">
+    <input type="email" id="newEmail" placeholder="البريد الجديد (اختياري)">
+    <input type="password" id="newPassword" placeholder="كلمة المرور الجديدة">
+    <button onclick="sendOTP()" class="save-btn">إرسال OTP</button>
+    <input type="number" id="otpInput" placeholder="أدخل رمز OTP">
+    <button onclick="saveChanges()" class="save-btn">حفظ التغييرات</button>
+    <button onclick="closeModal()" class="close-btn">إغلاق</button>
+    <p id="modalMsg"></p>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js";
+import { getFirestore, collection, getDocs, doc, getDoc, updateDoc } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
+
+// Firebase Config
+const firebaseConfig = {
+  apiKey: "AIzaSyBIwo_5BOqc1P9CO1l3054Gc3S9h1vqHmY",
+  authDomain: "codesspider-4ba2b.firebaseapp.com",
+  projectId: "codesspider-4ba2b",
+  storageBucket: "codesspider-4ba2b.firebasestorage.app",
+  messagingSenderId: "20155738358",
+  appId: "1:20155738358:web:115ab5d0de395a21e824d7"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+emailjs.init("U1p-cPYtjnpa0sSnL");
+
+// عرض الترحيب باسم المستخدم من localStorage
+window.addEventListener('DOMContentLoaded', async () => {
+  const username = localStorage.getItem('username') || 'مستخدم';
+  document.getElementById('welcomeText').textContent = `مرحباً، ${username} ✨`;
+});
+
+// نسخ الكود
+window.copyCode = function(text){
+  navigator.clipboard.writeText(text).then(()=>{
+    const alertDiv = document.getElementById('copyAlert');
+    alertDiv.style.opacity='1';
+    setTimeout(()=>{ alertDiv.style.opacity='0'; },1500);
+  });
+}
+
+// فتح/إغلاق المودال
+window.openModal = function(){ document.getElementById("editModal").style.display="flex"; }
+window.closeModal = function(){ document.getElementById("editModal").style.display="none"; }
+
+// تحميل الأكواد
+async function loadCodes(){
+  const snapshot = await getDocs(collection(db,"codes"));
+  const list = document.getElementById("codes_list");
+  list.innerHTML = '';
+  snapshot.forEach(docSnap=>{
+    const data = docSnap.data();
+    list.innerHTML += `
+      <div class="code-box">
+        <h4>${data.title}</h4>
+        <pre>${data.code_text}</pre>
+        ${data.buyLink?`<button class="buy-btn" onclick="window.open('${data.buyLink}','_blank')">شراء</button>`:''}
+        <button class="copy-btn" onclick="copyCode(\`${data.code_text}\`)">نسخ</button>
+        <button class="contact-btn" onclick="window.open('https://t.me/mik_torino','_blank')">تواصل</button>
+        <button class="edit-btn" onclick="openModal()">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+            <path d="M17.414 2.586a2 2 0 00-2.828 0L7 10.172V13h2.828l7.586-7.586a2 2 0 000-2.828z"/>
+            <path fill-rule="evenodd" d="M2 15.5V18h2.5l9.793-9.793-2.5-2.5L2 15.5z" clip-rule="evenodd"/>
+          </svg>
+        </button>
+      </div>`;
+  });
+}
+loadCodes();
+
+// إرسال OTP
+window.sendOTP = async function(){
+  const email = document.getElementById("oldEmail").value.trim();
+  const msg = document.getElementById("modalMsg");
+  if(!email){ msg.textContent="أدخل بريدك أولاً"; msg.style.color="red"; return; }
+
+  const otp = Math.floor(100000 + Math.random()*900000);
+  localStorage.setItem("otpReset", otp);
+
+  await emailjs.send("service_37bohiv","template_2o57duo",{email:email, passcode:otp});
+  msg.textContent="تم إرسال OTP إلى بريدك ✔️"; msg.style.color="green";
+}
+
+// حفظ التغييرات بعد التحقق من OTP
+window.saveChanges = async function(){
+  const oldEmail = document.getElementById("oldEmail").value.trim();
+  const newEmail = document.getElementById("newEmail").value.trim();
+  const newPassword = document.getElementById("newPassword").value.trim();
+  const otp = document.getElementById("otpInput").value.trim();
+  const msg = document.getElementById("modalMsg");
+
+  if(otp != localStorage.getItem("otpReset")){ msg.textContent="OTP غير صحيح"; msg.style.color="red"; return; }
+
+  const userRef = doc(db, "users", oldEmail);
+  const userSnap = await getDoc(userRef);
+  if(!userSnap.exists()){ msg.textContent="المستخدم غير موجود"; msg.style.color="red"; return; }
+
+  await updateDoc(userRef,{
+    email: newEmail||oldEmail,
+    password: newPassword||userSnap.data().password
+  });
+
+  msg.textContent="تم تحديث بياناتك بنجاح ✔️"; msg.style.color="green";
+
+  // تحديث الترحيب باسم المستخدم
+  document.getElementById("welcomeText").textContent = `مرحباً، ${userSnap.data().username || "مستخدم"} ✨`;
+}
+</script>
+</body>
+</html>
